@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 
 from .constants import (
+    BACK_OFFICE_FEATURES,
     CHANNEL_PROBABILITIES_QUIET_HOURS,
     CHANNEL_PROBABILITIES_SERVICE_HOURS,
     CHAMPION_LOSS_HOWTO_SHARE_AFTER_EVENT,
@@ -11,6 +12,7 @@ from .constants import (
     FIRST_CONTACT_RESOLUTION_HOURS_RANGE,
     OFF_HOURS_PRIORITY_PROBABILITIES,
     PHONE_LOG_DELAY_MINUTES_RANGE,
+    PLURAL_FEATURE_NAMES,
     PRE_GOLIVE_HOWTO_SHARE,
     QUIET_HOUR_RANGE,
     RESOLUTION_HOURS_RANGE_BY_PRIORITY,
@@ -26,16 +28,16 @@ OTHER_CATEGORIES = ["technical", "billing", "feature_request"]
 
 TEMPLATES_BY_CATEGORY = {
     "technical": [
-        ("{feature} is not working", "The {feature} stopped working this morning, we can't find a cause."),
+        ("{feature} {is_are} not working", "The {feature} stopped working this morning, we can't find a cause."),
         ("Error when opening {feature}", "We get an error message every time we try to open the {feature}."),
         ("{feature} crashed during service", "The {feature} crashed in the middle of service, please check it."),
         ("Data missing in {feature}", "Some entries in the {feature} seem to have disappeared since yesterday."),
     ],
     "how-to": [
-        ("How do I set up {feature}?", "Could you walk us through how to set up the {feature}? We're not sure where to start."),
-        ("Question about {feature}", "We're trying to use the {feature} but aren't sure how it's supposed to work."),
-        ("New staff need help with {feature}", "We have new staff and they need a quick explanation of the {feature}."),
-        ("Where do I find {feature} settings?", "We can't find where to change the settings for the {feature}."),
+        ("How do I set up the {feature}?", "Could you walk us through how to set up the {feature}? We're not sure where to start."),
+        ("Question about the {feature}", "We're trying to use the {feature} but aren't sure how it's supposed to work."),
+        ("New staff need help with the {feature}", "We have new staff and they need a quick explanation of the {feature}."),
+        ("Where do I find the {feature} settings?", "We can't find where to change the settings for the {feature}."),
     ],
     "billing": [
         ("Question about our invoice", "We have a question about a charge on our latest invoice."),
@@ -51,7 +53,7 @@ TEMPLATES_BY_CATEGORY = {
 }
 PHONE_SUMMARY_TEMPLATES = {
     "technical": [
-        "Customer called: {feature} is not working{service_note}.",
+        "Customer called: {feature} {is_are} not working{service_note}.",
         "Customer called: having trouble with {feature}{service_note}.",
         "Customer called: {feature} showing an error{service_note}.",
     ],
@@ -126,16 +128,25 @@ def _draw_channel(rng: np.random.Generator, is_service_hour: bool) -> str:
     return rng.choice(channels, p=list(probs.values()))
 
 
+def _capitalize(text: str) -> str:
+    return text[0].upper() + text[1:] if text else text
+
+
 def _draw_subject_body(rng: np.random.Generator, category: str, channel: str, customer_type: str, is_service_hour: bool) -> tuple[str, str]:
     feature = rng.choice(FEATURE_NAMES_BY_TYPE[customer_type])
+    is_are = "are" if feature in PLURAL_FEATURE_NAMES else "is"
     if channel == "phone":
-        service_note = ", reported during service" if category == "technical" and is_service_hour else ""
+        back_office = feature in BACK_OFFICE_FEATURES
+        service_note = ", reported during service" if category == "technical" and is_service_hour and not back_office else ""
         templates = PHONE_SUMMARY_TEMPLATES[category]
         template = templates[rng.integers(0, len(templates))]
-        body = template.format(feature=feature, service_note=service_note)
-        return f"Phone call: {category}", body
+        body = template.format(feature=feature, service_note=service_note, is_are=is_are)
+        subject = f"Phone call: {category}"
+        return _capitalize(subject), _capitalize(body)
     subject_fmt, body_fmt = TEMPLATES_BY_CATEGORY[category][rng.integers(0, len(TEMPLATES_BY_CATEGORY[category]))]
-    return subject_fmt.format(feature=feature), body_fmt.format(feature=feature)
+    subject = subject_fmt.format(feature=feature, is_are=is_are)
+    body = body_fmt.format(feature=feature, is_are=is_are)
+    return _capitalize(subject), _capitalize(body)
 
 
 def _customer_tickets(
@@ -190,7 +201,8 @@ def _customer_tickets(
             continue
         date, hour, is_service_hour = timing
         minute = int(rng.integers(0, 60))
-        created_at = pd.Timestamp(date) + pd.Timedelta(hours=hour, minutes=minute)
+        second = int(rng.integers(0, 60))
+        created_at = pd.Timestamp(date) + pd.Timedelta(hours=hour, minutes=minute, seconds=second)
 
         priority_probs = SERVICE_HOURS_PRIORITY_PROBABILITIES if is_service_hour else OFF_HOURS_PRIORITY_PROBABILITIES
         priority = rng.choice(list(priority_probs.keys()), p=list(priority_probs.values()))
@@ -199,13 +211,14 @@ def _customer_tickets(
         if channel == "phone":
             delay_low, delay_high = PHONE_LOG_DELAY_MINUTES_RANGE
             created_at = created_at + pd.Timedelta(minutes=int(rng.integers(delay_low, delay_high + 1)))
+        created_at = created_at.round("s")
 
         resolved_first_contact = rng.random() < RESOLVED_FIRST_CONTACT_SHARE
         if resolved_first_contact:
             low, high = FIRST_CONTACT_RESOLUTION_HOURS_RANGE
         else:
             low, high = RESOLUTION_HOURS_RANGE_BY_PRIORITY[priority]
-        resolved_at = created_at + pd.Timedelta(hours=rng.uniform(low, high))
+        resolved_at = (created_at + pd.Timedelta(hours=rng.uniform(low, high))).round("s")
         if resolved_at > end:
             resolved_at = None
             resolved_first_contact = False

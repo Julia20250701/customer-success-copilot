@@ -136,6 +136,8 @@ FEATURE_NAMES_BY_TYPE = {
 TICKETS_PER_MONTH_MEAN_BY_STORY = {
     "healthy": 1.0, "price_sensitive": 1.0, "low_engagement": 0.4, "low_adoption": 1.5, "champion_loss": 1.0,
 }
+PLURAL_FEATURE_NAMES = {"table reservations"}  # needs "are", not "is"
+BACK_OFFICE_FEATURES = {"DATEV export", "invoice export"}  # never framed as a live-service problem
 PRE_GOLIVE_HOWTO_SHARE = 0.9  # before go-live, tickets are mostly setup questions
 TECHNICAL_WEEKEND_WEIGHT = 2.0  # Fri/Sat weighted this much more than other weekdays for technical tickets
 TICKET_CATEGORY_PROBABILITIES_BY_STORY = {
@@ -182,15 +184,24 @@ CES_RANGE_BY_STORY = {
     "healthy": (1, 3), "price_sensitive": (2, 4), "low_engagement": (3, 5),
     "low_adoption": (4, 6), "champion_loss": (2, 4),
 }
-CES_HIGH_EFFORT_MIN = 5  # CES >= this counts as a bad (high-effort) experience
 CSAT_BASE_RANGE_BY_STORY = {
     "healthy": (4, 5), "price_sensitive": (3, 5), "low_engagement": (2, 4), "low_adoption": (2, 4),
 }
 CSAT_CHAMPION_LOSS_BEFORE_EVENT_RANGE = (4, 5)
 CSAT_CHAMPION_LOSS_AFTER_EVENT_RANGE = (2, 3)
 
+# Score buckets: good / neutral / bad, for matching comments to the score (not just the survey type)
+NPS_LOW_SCORE_MAX = 6  # <= this is a detractor
+NPS_PROMOTER_MIN = 9  # >= this is a promoter; between is passive
+CSAT_LOW_SCORE_MAX = 2  # <= this is bad
+CSAT_GOOD_MIN = 4  # >= this is good; 3 is neutral
+CES_LOW_EFFORT_MAX = 2  # <= this is good/easy
+CES_HIGH_EFFORT_MIN = 5  # >= this is bad/hard; 3-4 is neutral
+
+# Answer timing: a realistic time of day, never before 07:00 or at/after 22:00
+ANSWER_HOUR_RANGE = (7, 22)
+CSAT_RESPONSE_HOURS_RANGE = (1, 48)  # hours after the ticket's resolved_at
+
 # Survey comments: not every survey gets one, and low scores get one more often
 COMMENT_SHARE_DEFAULT = 0.4
 COMMENT_SHARE_LOW_SCORE = 0.65
-NPS_LOW_SCORE_MAX = 6
-CSAT_LOW_SCORE_MAX = 2
