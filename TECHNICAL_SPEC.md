@@ -289,24 +289,54 @@ the customer is one of the 60% of restaurants closed on Mondays.
 - Channel: during service hours, mostly phone (~70%) or chat; in the quiet
   afternoon, a mix of email (~35%), phone (~20%), chat (~20%), portal
   (~25%) — people still call sometimes even outside service hours.
-- `resolved_first_contact` (~70%) resolves in 15 minutes–2 hours; otherwise
-  resolution time depends on priority (1–4h urgent up to 3–7 days low). A
-  ticket whose resolution would land after `window_end` stays open.
+- `resolved_first_contact` (~70% drawn) resolves in 15 minutes–2 hours;
+  otherwise resolution time depends on priority (1–4h urgent up to 3–7
+  days low). `created_at`/`resolved_at` are rounded to full seconds.
+- `resolved_at` always falls within support hours (`SUPPORT_HOUR_RANGE`,
+  08:00–22:00, so restaurant customers can reach support during dinner
+  service). If it would fall outside, it moves to the next support
+  morning at a random time in `SUPPORT_MORNING_HOUR_RANGE` (08:00–10:00).
+  It stays after `created_at`, and a ticket whose `resolved_at` would be
+  after `window_end` stays open.
+- If a `resolved_first_contact` ticket gets moved to the next morning,
+  `resolved_first_contact` is set to false: it was a callback, not a
+  first-contact resolution. The final share of true is therefore a bit
+  below the drawn ~70%.
 - Phone tickets are logged by the agent 5–30 minutes after the call, as a
   short third-person summary ("Customer called: ..."); email/chat/portal
   tickets read as written by the customer. No LLM calls; `embedding` stays
-  empty.
+  empty. The "reported during service" phrasing is skipped for
+  `BACK_OFFICE_FEATURES` (DATEV export, invoice export) — a back-office
+  task isn't framed as a live-service problem.
+- Subject/body grammar: every subject is capitalized; feature names in
+  `PLURAL_FEATURE_NAMES` (e.g. "table reservations") get "are" instead of
+  "is"; how-to subjects include the article ("How do I set up the guest
+  registration form?"). Subject and body always use the same feature draw.
 
 **Surveys** — NPS 1 month after go-live then every 6 months; CSAT for 30%
-of resolved tickets (1–3 days after `resolved_at`); CES once, 2–4 weeks
-after go-live. **CES scale: 1 = very easy, lower is better.**
-- Comments match what the survey actually asks about: NPS comments reflect
-  the relationship/story (price complaints, "too complicated," "stopped
-  logging in," "our manager left," or feature praise); CSAT comments are
-  about that one support interaction (fast/friendly vs. slow/unresolved);
-  CES comments are about how easy or hard the setup was. Not every survey
-  gets a comment — ~40% overall, ~65% for low scores (NPS ≤6, CSAT ≤2, CES
-  ≥5).
+of resolved tickets; CES once, 2–4 weeks after go-live. **CES scale: 1 =
+very easy, lower is better.**
+- `answered_at` is always a realistic time, never midnight, rounded to full
+  seconds, never after REFERENCE_DATE. For NPS/CES, a time of day is drawn
+  from `ANSWER_HOUR_RANGE` (07:00–21:59). For CSAT, the real timestamp
+  (`resolved_at` + 1–48 hours, from `CSAT_RESPONSE_HOURS_RANGE`) is kept
+  if it falls inside that window; if it falls outside, it moves to the
+  next morning at a random time in `ANSWER_MORNING_HOUR_RANGE`
+  (07:00–10:00) — no clamping to the window edges. CSAT is always
+  strictly after `resolved_at`.
+- Comments match what the survey actually asks about, *and* the score
+  bucket (good/neutral/bad), not just the survey type: NPS comments
+  reflect the relationship/story (price complaints, "too complicated,"
+  "stopped logging in," "our manager left," or feature praise for good
+  scores); CSAT comments are about that one support interaction
+  (fast/friendly for good, slow/unresolved for bad, in between for
+  neutral); CES comments are about how easy or hard the setup was (lower
+  score = easier = good). Buckets: NPS good ≥9 (`NPS_PROMOTER_MIN`), bad
+  ≤6 (`NPS_LOW_SCORE_MAX`), neutral in between; CSAT good ≥4
+  (`CSAT_GOOD_MIN`), bad ≤2 (`CSAT_LOW_SCORE_MAX`), neutral = 3; CES good
+  ≤2 (`CES_LOW_EFFORT_MAX`), bad ≥5 (`CES_HIGH_EFFORT_MIN`), neutral =
+  3–4. At least 5 comment variants per survey type and bucket. Not every
+  survey gets a comment — ~40% overall, ~65% for a bad score.
 - NPS respondent is usually (80%) the customer's own `contact_role`;
   `champion_loss` surveys after the event always use a different role.
   CSAT respondent is random among the customer's allowed roles, except
@@ -316,6 +346,8 @@ after go-live. **CES scale: 1 = very easy, lower is better.**
 - `low_engagement` NPS score stays normal (7–9) before
   `low_engagement_decline_start`, then declines to 3–5 by `window_end`, in
   step with its usage decline.
+- `ticket_id` is written as a nullable integer (pandas `Int64`), since most
+  surveys (NPS, CES, and CSAT surveys with no matching ticket) have none.
 
 ## Known limitations
 

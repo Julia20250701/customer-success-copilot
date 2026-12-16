@@ -37,7 +37,7 @@ def _golive_factor(dates: pd.DatetimeIndex, go_live_date) -> np.ndarray:
 
 
 def _story_factor(dates: pd.DatetimeIndex, story: str, window_end, champion_loss_event_date, low_engagement_decline_start) -> np.ndarray:
-    """Factor applied to logins, bookings_created, and shifts_planned (not pos_transactions)."""
+    """Factor applied to logins, active_users, bookings_created, and shifts_planned (not pos_transactions)."""
     n = len(dates)
     if story == "low_engagement" and low_engagement_decline_start is not None:
         decline_start = low_engagement_decline_start

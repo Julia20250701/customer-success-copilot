@@ -200,8 +200,13 @@ CES_HIGH_EFFORT_MIN = 5  # >= this is bad/hard; 3-4 is neutral
 
 # Answer timing: a realistic time of day, never before 07:00 or at/after 22:00
 ANSWER_HOUR_RANGE = (7, 22)
+ANSWER_MORNING_HOUR_RANGE = (7, 10)  # an answer outside the window moves to the next morning, drawn in this range
 CSAT_RESPONSE_HOURS_RANGE = (1, 48)  # hours after the ticket's resolved_at
 
 # Survey comments: not every survey gets one, and low scores get one more often
 COMMENT_SHARE_DEFAULT = 0.4
 COMMENT_SHARE_LOW_SCORE = 0.65
+
+# Ticket resolution timing: resolved_at falls within support hours
+SUPPORT_HOUR_RANGE = (8, 22)  # 08:00 up to (not including) 22:00 (restaurants call during dinner service)
+SUPPORT_MORNING_HOUR_RANGE = (8, 10)  # outside support hours -> next support morning, drawn in this range

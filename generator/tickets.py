@@ -17,6 +17,8 @@ from .constants import (
     QUIET_HOUR_RANGE,
     RESOLUTION_HOURS_RANGE_BY_PRIORITY,
     RESOLVED_FIRST_CONTACT_SHARE,
+    SUPPORT_HOUR_RANGE,
+    SUPPORT_MORNING_HOUR_RANGE,
     SERVICE_HOURS_PRIORITY_PROBABILITIES,
     TECHNICAL_HOUR_CLUSTERS_BY_TYPE,
     TECHNICAL_WEEKEND_WEIGHT,
@@ -128,6 +130,21 @@ def _draw_channel(rng: np.random.Generator, is_service_hour: bool) -> str:
     return rng.choice(channels, p=list(probs.values()))
 
 
+def _move_into_support_hours(rng: np.random.Generator, timestamp: pd.Timestamp) -> pd.Timestamp:
+    """Keep resolved_at if it is inside SUPPORT_HOUR_RANGE; otherwise move it to the next support morning, drawn in SUPPORT_MORNING_HOUR_RANGE."""
+    low_hour, high_hour = SUPPORT_HOUR_RANGE
+    day_start = timestamp.normalize()
+    if timestamp < day_start + pd.Timedelta(hours=low_hour):
+        morning_day = day_start
+    elif timestamp >= day_start + pd.Timedelta(hours=high_hour):
+        morning_day = day_start + pd.Timedelta(days=1)
+    else:
+        return timestamp
+    morning_low, morning_high = SUPPORT_MORNING_HOUR_RANGE
+    seconds = int(rng.integers(morning_low * 3600, morning_high * 3600))
+    return morning_day + pd.Timedelta(seconds=seconds)
+
+
 def _capitalize(text: str) -> str:
     return text[0].upper() + text[1:] if text else text
 
@@ -218,7 +235,10 @@ def _customer_tickets(
             low, high = FIRST_CONTACT_RESOLUTION_HOURS_RANGE
         else:
             low, high = RESOLUTION_HOURS_RANGE_BY_PRIORITY[priority]
-        resolved_at = (created_at + pd.Timedelta(hours=rng.uniform(low, high))).round("s")
+        raw_resolved_at = (created_at + pd.Timedelta(hours=rng.uniform(low, high))).round("s")
+        resolved_at = _move_into_support_hours(rng, raw_resolved_at)
+        if resolved_first_contact and resolved_at != raw_resolved_at:
+            resolved_first_contact = False  # moved to the next morning: a callback, not a first-contact resolution
         if resolved_at > end:
             resolved_at = None
             resolved_first_contact = False
